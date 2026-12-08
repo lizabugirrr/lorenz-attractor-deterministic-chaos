@@ -18,6 +18,8 @@ __pycache__/
 
 # детальні дослідницькі графіки (генеруються experiments/run_all.py)
 figures/*
+!figures/lec_*.png
+!figures/ext_*.png
 !figures/pop_*.png
 !figures/title_bg.png
 results/*.npz
