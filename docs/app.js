@@ -100,84 +100,104 @@ window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
 
 /* ====================================================================== ВАЛІЗА */
 const suit = (() => {
+  // Відмінність двійника B: кут колеса 1 (звичайний поштовх) або x₀ Лоренца.
   const DELTAS = {
     push: { values: [0, 0.01, 0.0001, 1e-8], labels: ['0', '0.01°', '0.0001°', '10⁻⁸°'], def: 0.0001 },
     lorenz: { values: [0, 0.01, 0.001, 1e-6], labels: ['0', '0.01', '0.001', '10⁻⁶'], def: 0.001 },
   };
-  const T_MAX = 30;           // секунд симуляції
-  const st = {
-    mode: 'push', delta: 0.0001, action: 'push', speed: 3, running: false,
-    A: null, B: null, hist: [], trails: null, lor: null, cam: null, crossT: null,
-  };
-
+  const T_MAX = 30;           // секунд на одну поїздку
   const $ = (id) => document.getElementById(id);
   const wheelInputs = [...document.querySelectorAll('.wheel')];
   const floorFrame = hiDPI($('floor'));
   const chartFrame = hiDPI($('chart'));
   const insetFrame = hiDPI($('inset'));
 
-  function renderDeltaButtons() {
-    const d = DELTAS[st.mode];
+  const st = {
+    action: 'push', vertical: true, speed: 3, delta: 0.0001, tracks: true,
+    running: false, A: null, B: null, hist: [], cur: null, old: [], cam: null, crossT: null,
+  };
+  const lorenzOn = () => $('lorenz').checked;
+  const twinOn = () => $('twin').checked;
+  const mode = () => (lorenzOn() ? 'lorenz' : 'push');
+
+  function rideColor() {   // як new_ride_color() в оригіналі: випадковий відтінок
+    const h = Math.random() * 360;
+    return `hsl(${h.toFixed(0)}, 62%, 46%)`;
+  }
+
+  function renderDelta() {
+    const d = DELTAS[mode()];
+    if (!d.values.includes(st.delta)) st.delta = d.def;
     $('delta').innerHTML = d.values.map((v, i) =>
       `<button data-v="${v}" class="${v === st.delta ? 'on' : ''}">${d.labels[i]}</button>`).join('');
-    $('delta-legend').textContent = st.mode === 'push'
-      ? 'Відмінність B від A: кут колеса 1' : 'Відмінність B від A: старт x₀ Лоренца';
-    $('delta-hint').textContent = st.delta === 0
-      ? 'δ = 0: B — точна копія A. Детермінізм: шляхи мають збігтися до останнього знака.'
-      : (st.mode === 'push'
-        ? `Колесо 1 валізи B повернуте на ${d.labels[d.values.indexOf(st.delta)]} інакше.`
-        : `У B атрактор Лоренца стартує з x₀ = 1 + ${d.labels[d.values.indexOf(st.delta)]}.`);
-    $('mode-hint').textContent = st.mode === 'push'
-      ? 'Сила постійна за величиною й напрямом. Хаос створюють лише коліщата, що вільно повертаються.'
-      : 'Напрям сили задає атрактор Лоренца: x штовхає вбік, z вперед. Як вітер, що змінюється за рівняннями погоди.';
+    const lab = d.labels[d.values.indexOf(st.delta)];
+    $('delta-hint').textContent = !twinOn() ? 'Двійник вимкнений: їде лише валіза A.'
+      : st.delta === 0 ? 'δ = 0: B — точна копія A. Детермінізм: шляхи збігаються до останнього знака.'
+        : mode() === 'push' ? `Колесо 1 у B повернуте на ${lab} інакше, ніж у A.`
+          : `У B Лоренц стартує з x₀ + ${lab}.`;
   }
-  segmented('delta', (v) => { st.delta = Number(v); renderDeltaButtons(); reset(); });
-  segmented('mode', (v) => {
-    st.mode = v; st.delta = DELTAS[v].def;
-    const w = v === 'push' ? [0.1, 0, 0, 0] : [0, 0, 0, 0];
-    wheelInputs.forEach((el, i) => { el.value = w[i]; });
-    renderDeltaButtons(); reset();
-  });
-  segmented('action', (v) => { st.action = v; reset(); });
-  segmented('speed', (v) => { st.speed = Number(v); });
-  $('angle').addEventListener('change', reset);
-  wheelInputs.forEach((el) => el.addEventListener('change', reset));
-  $('tracks').addEventListener('change', draw);
 
   function config(isB) {
     const wheels = wheelInputs.map((el) => Number(el.value) || 0);
-    let x0 = 1;
-    if (isB) { if (st.mode === 'push') wheels[0] += st.delta; else x0 += st.delta; }
+    let x0 = Number($('lx0').value); if (!Number.isFinite(x0)) x0 = 1;
+    let y0 = Number($('ly0').value); if (!Number.isFinite(y0)) y0 = 1;
+    let z0 = Number($('lz0').value); if (!Number.isFinite(z0)) z0 = 1;
+    if (isB) { if (mode() === 'push') wheels[0] += st.delta; else x0 += st.delta; }
     return {
-      wheelsDeg: wheels, lorenz: st.mode === 'lorenz', x0, action: st.action,
-      angleDeg: Number($('angle').value) || 0, vertical: true,
+      wheelsDeg: wheels, lorenz: lorenzOn(), x0, y0, z0, action: st.action,
+      angleDeg: Number($('angle').value) || 0, vertical: st.vertical,
     };
   }
 
-  function reset() {
+  function emptyRide(A, B) {
+    return {
+      color: rideColor(),
+      A: [[A.x, A.y]], B: [[B.x, B.y]],
+      wA: Sim.wheelContacts(A).map((p) => [p]), wB: Sim.wheelContacts(B).map((p) => [p]),
+      lA: [], lB: [], twin: twinOn(),
+    };
+  }
+
+  // Новий стан без запуску (для попереднього перегляду налаштувань).
+  function prepare() {
     st.running = false;
+    renderDelta();                       // спершу узгодити δ зі сценарієм, потім створювати B
     st.A = Sim.create(config(false));
     st.B = Sim.create(config(true));
     st.hist = [[0, st.A.th, st.B.th]];
-    st.trails = { A: [[st.A.x, st.A.y]], B: [[st.B.x, st.B.y]],
-      wA: Sim.wheelContacts(st.A).map((p) => [p]), wB: Sim.wheelContacts(st.B).map((p) => [p]) };
-    st.lor = { A: [], B: [] };
-    st.cam = { x: st.A.x, y: st.A.y, ppm: null };
+    st.cur = emptyRide(st.A, st.B);
     st.crossT = null;
-    $('inset').style.display = st.mode === 'lorenz' ? 'block' : 'none';
+    if (!st.cam || $('follow').checked) st.cam = { x: st.A.x, y: st.A.y, ppm: null };
+    $('inset').style.display = lorenzOn() ? 'block' : 'none';
     draw();
   }
+  // Будь-яка зміна налаштувань, поки валіза стоїть, одразу видна на полі.
+  const preview = () => { if (!st.running) prepare(); };
+
+  segmented('action', (v) => { st.action = v; preview(); });
+  segmented('orient', (v) => { st.vertical = v === 'v'; preview(); });
+  segmented('speed', (v) => { st.speed = Number(v); });
+  segmented('delta', (v) => { st.delta = Number(v); renderDelta(); preview(); });
+  ['angle', 'lx0', 'ly0', 'lz0'].forEach((id) => $(id).addEventListener('input', preview));
+  wheelInputs.forEach((el) => el.addEventListener('input', preview));
+  $('lorenz').addEventListener('change', () => { renderDelta(); preview(); });
+  $('twin').addEventListener('change', () => { renderDelta(); preview(); });
+  $('follow').addEventListener('change', draw);
 
   function step() {
     if (!st.running) return;
+    const r = st.cur;
     for (let k = 0; k < st.speed && st.A.t < T_MAX - 1e-9; k++) {
-      Sim.frame(st.A, (p) => st.lor.A.push([p[0], p[2]]));
-      Sim.frame(st.B, (p) => st.lor.B.push([p[0], p[2]]));
-      st.trails.A.push([st.A.x, st.A.y]); st.trails.B.push([st.B.x, st.B.y]);
-      Sim.wheelContacts(st.A).forEach((p, i) => st.trails.wA[i].push(p));
-      Sim.wheelContacts(st.B).forEach((p, i) => st.trails.wB[i].push(p));
+      Sim.frame(st.A, (p) => r.lA.push([p[0], p[2]]));
+      r.A.push([st.A.x, st.A.y]);
+      Sim.wheelContacts(st.A).forEach((p, i) => r.wA[i].push(p));
+      if (r.twin) {
+        Sim.frame(st.B, (p) => r.lB.push([p[0], p[2]]));
+        r.B.push([st.B.x, st.B.y]);
+        Sim.wheelContacts(st.B).forEach((p, i) => r.wB[i].push(p));
+      }
       st.hist.push([st.A.t, st.A.th, st.B.th]);
-      if (st.crossT === null && Math.abs(st.A.th - st.B.th) * 180 / Math.PI > 1) st.crossT = st.A.t;
+      if (r.twin && st.crossT === null && Math.abs(st.A.th - st.B.th) * 180 / Math.PI > 1) st.crossT = st.A.t;
     }
     if (st.A.t >= T_MAX - 1e-9) st.running = false;
   }
@@ -198,10 +218,8 @@ const suit = (() => {
     ctx.closePath();
     ctx.fillStyle = color + '33'; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = color; ctx.stroke();
-    // ручка (лицьовий бік, локальна вісь +x)
     ctx.beginPath(); ctx.moveTo(X(s.x), Y(s.y));
     ctx.lineTo(X(s.x + 0.24 * c), Y(s.y + 0.24 * sn)); ctx.stroke();
-    // колеса
     Sim.wheelContacts(s).forEach(([px, py], i) => {
       const a = s.wa[i], ca = Math.cos(a), sa = Math.sin(a);
       const pts = [[-0.06, -0.025], [0.06, -0.025], [0.06, 0.025], [-0.06, 0.025]]
@@ -210,7 +228,7 @@ const suit = (() => {
       pts.forEach(([qx, qy], j) => (j ? ctx.lineTo(X(qx), Y(qy)) : ctx.moveTo(X(qx), Y(qy))));
       ctx.closePath(); ctx.fillStyle = C.ink; ctx.fill();
     });
-    // стрілка сили
+    // стрілка сили: при «штовхати» вістря торкається валізи, при «тягнути» з неї виходить
     const [lx, ly] = Sim.contactLocal(s);
     const cx = s.x + lx * c - ly * sn, cy = s.y + lx * sn + ly * c;
     const ang = Math.atan2(s.fdir[1], s.fdir[0]);
@@ -227,22 +245,11 @@ const suit = (() => {
     ctx.restore();
   }
 
-  function drawFloor() {
-    const { ctx, w, h } = floorFrame();
-    const A = st.A, B = st.B;
-    // камера стежить за серединою між валізами й віддаляється, коли вони розходяться
-    const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
-    const hx = Math.abs(A.x - B.x) * 0.6 + 0.9, hy = Math.abs(A.y - B.y) * 0.6 + 0.9;
-    const target = Math.min(w / (2 * hx), h / (2 * hy), h / 2.4);
-    const cam = st.cam;
-    if (cam.ppm === null) cam.ppm = target;
-    cam.ppm = target < cam.ppm ? target : cam.ppm + (target - cam.ppm) * 0.15;  // віддаляємось одразу
-    cam.x = mx; cam.y = my;            // валізи їдуть до 40 м/с, тож камера тримається точно на них
+  // Малює все поле в заданій камері (і на екрані, і для збереження в PNG).
+  function drawField(ctx, w, h, cam) {
     const ppm = cam.ppm;
     const X = (v) => w / 2 + (v - cam.x) * ppm;
     const Y = (v) => h / 2 - (v - cam.y) * ppm;
-
-    // сітка
     const g = niceStep(ppm);
     ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
     const x0 = cam.x - w / 2 / ppm, x1 = cam.x + w / 2 / ppm, y0 = cam.y - h / 2 / ppm, y1 = cam.y + h / 2 / ppm;
@@ -250,31 +257,58 @@ const suit = (() => {
     for (let v = Math.floor(y0 / g) * g; v <= y1; v += g) { ctx.beginPath(); ctx.moveTo(0, Y(v)); ctx.lineTo(w, Y(v)); ctx.stroke(); }
     ctx.setLineDash([]);
     ctx.fillStyle = C.dim; ctx.font = '12px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-    ctx.fillText(`клітинка = ${g} м`, 10, h - 8);
+    ctx.fillText(`клітинка = ${g} м   |   x = ${st.A.x.toFixed(2)} м, y = ${st.A.y.toFixed(2)} м`, 10, h - 8);
 
-    // сліди: B під A, щоб при δ = 0 було видно, що вони збігаються
-    const tr = st.trails;
-    if ($('tracks').checked) {
-      tr.wB.forEach((p) => polyline(ctx, p, X, Y, C.b + 'AA', 1.2));
-      tr.wA.forEach((p) => polyline(ctx, p, X, Y, C.a + 'AA', 1.2));
+    // попередні поїздки: кожна своїм кольором, приглушено
+    for (const r of st.old) {
+      ctx.globalAlpha = 0.55;
+      if (st.tracks) { r.wA.forEach((p) => polyline(ctx, p, X, Y, r.color, 1)); if (r.twin) r.wB.forEach((p) => polyline(ctx, p, X, Y, r.color, 1, [2, 3])); }
+      polyline(ctx, r.A, X, Y, r.color, 1.5, [7, 5]);
+      if (r.twin) polyline(ctx, r.B, X, Y, r.color, 1.2, [2, 4]);
+      ctx.globalAlpha = 1;
     }
-    polyline(ctx, tr.B, X, Y, C.b, 2.4, [7, 5]);
-    polyline(ctx, tr.A, X, Y, C.a, 2.4, [7, 5]);
-    drawSuitcase(ctx, B, C.b, X, Y, ppm);
-    drawSuitcase(ctx, A, C.a, X, Y, ppm);
+    // поточна поїздка: B під A, щоб при δ = 0 було видно, що вони збігаються
+    const r = st.cur;
+    if (st.tracks) {
+      if (r.twin) r.wB.forEach((p) => polyline(ctx, p, X, Y, C.b + 'AA', 1.2));
+      r.wA.forEach((p) => polyline(ctx, p, X, Y, C.a + 'AA', 1.2));
+    }
+    if (r.twin) polyline(ctx, r.B, X, Y, C.b, 2.4, [7, 5]);
+    polyline(ctx, r.A, X, Y, C.a, 2.4, [7, 5]);
+    if (r.twin) drawSuitcase(ctx, st.B, C.b, X, Y, ppm);
+    drawSuitcase(ctx, st.A, C.a, X, Y, ppm);
+  }
+
+  function drawFloor() {
+    const { ctx, w, h } = floorFrame();
+    const A = st.A, B = st.cur.twin ? st.B : st.A;
+    const cam = st.cam;
+    if ($('follow').checked) {
+      // стежимо за серединою між валізами й віддаляємось, коли вони розходяться
+      const hx = Math.abs(A.x - B.x) * 0.6 + 0.9, hy = Math.abs(A.y - B.y) * 0.6 + 0.9;
+      const target = Math.min(w / (2 * hx), h / (2 * hy), h / 2.2);
+      if (cam.ppm === null) cam.ppm = target;
+      cam.ppm = target < cam.ppm ? target : cam.ppm + (target - cam.ppm) * 0.15;
+      cam.x = (A.x + B.x) / 2; cam.y = (A.y + B.y) / 2;
+    } else if (cam.ppm === null) cam.ppm = h / 2.2;
+    drawField(ctx, w, h, cam);
   }
 
   function drawInset() {
-    if (st.mode !== 'lorenz') return;
+    if (!lorenzOn() && !st.old.some((r) => r.lA.length)) { $('inset').style.display = 'none'; return; }
+    $('inset').style.display = 'block';
     const { ctx, w, h } = insetFrame();
     const box = { x: 30, y: 22, w: w - 40, h: h - 44 };
     const { X, Y } = axes(ctx, box, [-25, 25], [0, 55],
       { title: 'Лоренц, проєкція x–z', xticks: [-20, 0, 20], yticks: [0, 25, 50] });
-    const thin = (a) => a.filter((_, i) => i % 2 === 0 || i === a.length - 1);
-    const clip = box;
-    polyline(ctx, thin(st.lor.A), X, Y, C.a + 'CC', 0.8, null, clip);
-    polyline(ctx, thin(st.lor.B), X, Y, C.b + 'CC', 0.8, null, clip);
-    for (const [arr, col] of [[st.lor.A, C.a], [st.lor.B, C.b]]) {
+    const thin = (a) => a.filter((_, i) => i % 3 === 0 || i === a.length - 1);
+    ctx.globalAlpha = 0.5;
+    for (const r of st.old) polyline(ctx, thin(r.lA), X, Y, r.color, 0.7, null, box);
+    ctx.globalAlpha = 1;
+    const r = st.cur;
+    polyline(ctx, thin(r.lA), X, Y, C.a + 'CC', 0.8, null, box);
+    if (r.twin) polyline(ctx, thin(r.lB), X, Y, C.b + 'CC', 0.8, null, box);
+    for (const [arr, col] of [[r.lA, C.a], [r.twin ? r.lB : [], C.b]]) {
       const p = arr[arr.length - 1];
       if (p) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), 3.5, 0, 7); ctx.fill(); }
     }
@@ -282,26 +316,30 @@ const suit = (() => {
 
   function drawChart() {
     const { ctx, w, h } = chartFrame();
-    const half = w / 2;
-    const deg = 180 / Math.PI;
-    const tmax = T_MAX;
-    // ліворуч: кути повороту
+    const half = w / 2, deg = 180 / Math.PI, tmax = T_MAX, twin = st.cur.twin;
     const hs = st.hist;
     let lo = Infinity, hi = -Infinity;
-    for (const [, a, b] of hs) { lo = Math.min(lo, a * deg, b * deg); hi = Math.max(hi, a * deg, b * deg); }
+    for (const [, a, b] of hs) {
+      lo = Math.min(lo, a * deg); hi = Math.max(hi, a * deg);
+      if (twin) { lo = Math.min(lo, b * deg); hi = Math.max(hi, b * deg); }
+    }
     if (hi - lo < 20) { const m = (hi + lo) / 2; lo = m - 10; hi = m + 10; }
     const span = hi - lo, stp = [10, 20, 45, 90, 180, 360, 720, 1440, 3600].find((s) => span / s <= 5) || 7200;
     const yt = []; for (let v = Math.ceil(lo / stp) * stp; v <= hi; v += stp) yt.push(v);
     const L = axes(ctx, { x: 52, y: 24, w: half - 74, h: h - 50 }, [0, tmax], [lo, hi],
       { title: 'Поворот валізи θ(t), °', xticks: [0, 10, 20, 30], yticks: yt, xlabel: 'час, с', yfmt: (v) => v + '°' });
     polyline(ctx, hs.map(([t, a]) => [t, a * deg]), L.X, L.Y, C.a, 2.4);
-    polyline(ctx, hs.map(([t, , b]) => [t, b * deg]), L.X, L.Y, C.b, 1.5, [5, 4]);
+    if (twin) polyline(ctx, hs.map(([t, , b]) => [t, b * deg]), L.X, L.Y, C.b, 1.5, [5, 4]);
 
-    // праворуч: |Δθ| у логарифмічному масштабі
     const box = { x: half + 52, y: 24, w: half - 70, h: h - 50 };
     const R = axes(ctx, box, [0, tmax], [-16, 5],
       { title: 'Різниця |θA − θB|, °  (log₁₀)', xticks: [0, 10, 20, 30], yticks: [-15, -10, -5, 0],
         xlabel: 'час, с', yfmt: (v) => (v === 0 ? '1' : pow10(v)) });
+    if (!twin) {
+      ctx.fillStyle = C.dim; ctx.font = '13px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Увімкніть двійника B, щоб побачити різницю', box.x + box.w / 2, box.y + box.h / 2);
+      return;
+    }
     const pts = hs.filter(([, a, b]) => a !== b).map(([t, a, b]) => [t, Math.log10(Math.abs(a - b) * deg)]);
     polyline(ctx, pts, R.X, R.Y, C.ink, 1.8, null, box);
     ctx.save(); ctx.strokeStyle = C.gold; ctx.setLineDash([4, 4]);
@@ -320,31 +358,126 @@ const suit = (() => {
   }
 
   function readouts() {
-    const deg = 180 / Math.PI;
-    const d = Math.abs(st.A.th - st.B.th) * deg;
+    const deg = 180 / Math.PI, twin = st.cur.twin;
     $('r-t').textContent = st.A.t.toFixed(2) + ' с';
     $('r-a').textContent = (st.A.th * deg).toFixed(1) + '°';
-    $('r-b').textContent = (st.B.th * deg).toFixed(1) + '°';
-    $('r-d').textContent = sci(d) + '°';
-    $('r-s').textContent = sci(Math.hypot(st.A.x - st.B.x, st.A.y - st.B.y)) + ' м';
+    $('r-b').textContent = twin ? (st.B.th * deg).toFixed(1) + '°' : '—';
+    $('r-d').textContent = twin ? sci(Math.abs(st.A.th - st.B.th) * deg) + '°' : '—';
+    $('r-s').textContent = twin ? sci(Math.hypot(st.A.x - st.B.x, st.A.y - st.B.y)) + ' м' : '—';
   }
 
   function draw() { drawFloor(); drawInset(); drawChart(); readouts(); }
 
+  /* ---- кнопки, як в оригінальній програмі ---- */
   $('start').addEventListener('click', () => {
-    if (st.A.t >= T_MAX - 1e-9) reset();
+    if (st.cur && st.cur.A.length > 1) st.old.push(st.cur);   // попередня поїздка лишається на полі
+    prepare();
     st.running = true;
   });
-  $('pause').addEventListener('click', () => { st.running = false; });
-  $('reset').addEventListener('click', reset);
+  $('pause').addEventListener('click', () => {
+    if (st.A.t > 0 && st.A.t < T_MAX - 1e-9) st.running = !st.running;
+    $('pause').innerHTML = st.running || st.A.t === 0 ? '<span>❚❚</span>Пауза' : '<span>▶</span>Далі';
+  });
+  $('tracks').addEventListener('click', () => {
+    st.tracks = !st.tracks;
+    $('tracks').classList.toggle('on', st.tracks);
+    $('tracks').setAttribute('aria-pressed', String(st.tracks));
+    draw();
+  });
+  $('clear').addEventListener('click', () => {
+    st.old = [];
+    const r = st.cur;
+    r.A = [[st.A.x, st.A.y]]; r.B = [[st.B.x, st.B.y]];
+    r.wA = Sim.wheelContacts(st.A).map((p) => [p]); r.wB = Sim.wheelContacts(st.B).map((p) => [p]);
+    r.lA = []; r.lB = [];
+    draw();
+  });
 
-  renderDeltaButtons();
-  reset();
+  function download(canvas, name) {
+    canvas.toBlob((blob) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }, 'image/png');
+  }
+  // Зберегти: усе поле з усіма слідами (1 м однаковий по обох осях) + окремо графік Лоренца.
+  $('save').addEventListener('click', () => {
+    const rides = [...st.old, st.cur];
+    let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+    const add = (arr) => arr.forEach(([x, y]) => { xmin = Math.min(xmin, x); xmax = Math.max(xmax, x); ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); });
+    for (const r of rides) { add(r.A); if (r.twin) add(r.B); }
+    add([[st.A.x, st.A.y], [st.B.x, st.B.y]]);
+    const pad = 60, maxPx = 6000;
+    const W = Math.max(xmax - xmin, 0.5) + 1.2, H = Math.max(ymax - ymin, 0.5) + 1.2;
+    const ppm = Math.min(300, (maxPx - 2 * pad) / Math.max(W, H));
+    const cv = document.createElement('canvas');
+    cv.width = Math.ceil(W * ppm + 2 * pad); cv.height = Math.ceil(H * ppm + 2 * pad);
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = C.paper; ctx.fillRect(0, 0, cv.width, cv.height);
+    drawField(ctx, cv.width, cv.height, { x: (xmin + xmax) / 2, y: (ymin + ymax) / 2, ppm });
+    download(cv, 'suitcase.png');
+    if (rides.some((r) => r.lA.length)) {
+      const lc = document.createElement('canvas'); lc.width = 900; lc.height = 750;
+      const lx = lc.getContext('2d');
+      lx.fillStyle = C.paper; lx.fillRect(0, 0, lc.width, lc.height);
+      const box = { x: 60, y: 40, w: 810, h: 660 };
+      const { X, Y } = axes(lx, box, [-25, 25], [0, 55],
+        { title: 'Атрактор Лоренца (x–z)', xticks: [-20, -10, 0, 10, 20], yticks: [0, 10, 20, 30, 40, 50] });
+      for (const r of st.old) polyline(lx, r.lA, X, Y, r.color, 1, null, box);
+      polyline(lx, st.cur.lA, X, Y, C.a, 1.2, null, box);
+      if (st.cur.twin) polyline(lx, st.cur.lB, X, Y, C.b, 1.2, null, box);
+      download(lc, 'suitcase_lorenz.png');
+    }
+  });
+
+  /* ---- камера: перетягування і коліщатко, як в оригіналі ---- */
+  const floor = $('floor');
+  let drag = null;
+  floor.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; floor.setPointerCapture(e.pointerId); });
+  floor.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag[0], dy = e.clientY - drag[1];
+    if ($('follow').checked && Math.hypot(dx, dy) < 3) return;
+    $('follow').checked = false;
+    st.cam.x -= dx / st.cam.ppm; st.cam.y += dy / st.cam.ppm;
+    drag = [e.clientX, e.clientY];
+    draw();
+  });
+  floor.addEventListener('pointerup', () => { drag = null; });
+  floor.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) { zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); return; }
+    $('follow').checked = false;
+    const w = floor.clientWidth, h = floor.clientHeight;
+    const k = Math.sign(e.deltaY || e.deltaX);
+    if (e.shiftKey) st.cam.y -= k * h / st.cam.ppm * 0.1;   // Shift + коліщатко: вгору-вниз
+    else st.cam.x += k * w / st.cam.ppm * 0.1;              // коліщатко: вліво-вправо
+    draw();
+  }, { passive: false });
+
+  /* ---- масштаб: кнопки ＋ / － / усе і Ctrl + коліщатко ---- */
+  function zoom(k) { $('follow').checked = false; st.cam.ppm = Math.max(0.5, Math.min(2000, st.cam.ppm * k)); draw(); }
+  $('zin').addEventListener('click', () => zoom(1.5));
+  $('zout').addEventListener('click', () => zoom(1 / 1.5));
+  $('zall').addEventListener('click', () => {
+    let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+    const add = (arr) => arr.forEach(([x, y]) => { xmin = Math.min(xmin, x); xmax = Math.max(xmax, x); ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); });
+    for (const r of [...st.old, st.cur]) { add(r.A); if (r.twin) add(r.B); }
+    const w = floor.clientWidth, h = floor.clientHeight;
+    $('follow').checked = false;
+    st.cam.x = (xmin + xmax) / 2; st.cam.y = (ymin + ymax) / 2;
+    st.cam.ppm = Math.min(w / (xmax - xmin + 1.5), h / (ymax - ymin + 1.5), h / 2.2);
+    draw();
+  });
+
+  /* ---- параметри адреси: ?mode=lorenz, ?autoplay, ?ff=секунди ---- */
   const qs = new URLSearchParams(location.search);
-  if (qs.get('mode') === 'lorenz') document.querySelector('#mode button[data-v="lorenz"]').click();
-  if (qs.has('autoplay')) st.running = true;
-  if (qs.get('ff')) {                       // ?ff=20 — перемотати на 20 с (для перевірки)
-    st.running = true; const sp = st.speed; st.speed = Math.round(Number(qs.get('ff')) / Sim.P.dt);
+  if (qs.get('mode') === 'lorenz') { $('lorenz').checked = true; wheelInputs.forEach((el) => { el.value = 0; }); }
+  prepare();
+  if (qs.has('autoplay') || qs.get('ff')) st.running = true;
+  if (qs.get('ff')) {
+    const sp = st.speed; st.speed = Math.round(Number(qs.get('ff')) / Sim.P.dt);
     step(); st.speed = sp; st.running = qs.has('autoplay');
   }
   return { tick() { step(); draw(); } };

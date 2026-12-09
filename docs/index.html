@@ -24,55 +24,77 @@
 <!-- ===================================================== ВАЛІЗА -->
 <section id="tab-suitcase" class="tab active">
   <div class="lead">
-    <b>Дві однакові валізи, A і B.</b> Жодної випадковості, лише закони Ньютона: тертя коліс, поворот коліщат, момент сили.
-    Валіза B відрізняється від A на крихітну величину δ. Натисніть <b>▶ Старт</b> і дивіться, коли вони роз'їдуться.
+    <b>Валіза на поворотних коліщатах.</b> Жодної випадковості, лише закони Ньютона: тертя коліс, поворот коліщат, момент сили.
+    Поруч їде двійник B, який відрізняється від A на крихітну величину δ. Натисніть <b>▶ Старт</b> і дивіться, коли вони роз'їдуться.
+    Кожна нова поїздка лишає свій слід, тож можна порівнювати запуски.
   </div>
   <div class="layout">
     <aside class="panel">
       <fieldset>
-        <legend>Сценарій</legend>
-        <div class="seg" id="mode">
-          <button data-v="push" class="on">Рівний поштовх</button>
-          <button data-v="lorenz">Штовхає Лоренц</button>
-        </div>
-        <p class="hint" id="mode-hint"></p>
-      </fieldset>
-      <fieldset>
-        <legend id="delta-legend">Відмінність B від A</legend>
-        <div class="seg small" id="delta"></div>
-        <p class="hint" id="delta-hint"></p>
-      </fieldset>
-      <fieldset>
-        <legend>Сила</legend>
+        <legend>1. Дія</legend>
         <div class="seg" id="action">
           <button data-v="push" class="on">Штовхати</button>
           <button data-v="pull">Тягнути</button>
         </div>
-        <label class="row">Кут сили, °
-          <input type="number" id="angle" value="0" step="5"></label>
       </fieldset>
       <fieldset>
-        <legend>Кути коліщат валізи A, °</legend>
-        <div class="wheels">
-          <label>1 <input type="number" class="wheel" value="0.1" step="5"></label>
-          <label>2 <input type="number" class="wheel" value="0" step="5"></label>
-          <label>3 <input type="number" class="wheel" value="0" step="5"></label>
-          <label>4 <input type="number" class="wheel" value="0" step="5"></label>
+        <legend>2. Кут сили, °</legend>
+        <input type="number" id="angle" value="0" step="5">
+      </fieldset>
+      <fieldset>
+        <legend>Старт Лоренца</legend>
+        <div class="xyz">
+          <label>x₀<input type="number" id="lx0" value="1" step="0.001"></label>
+          <label>y₀<input type="number" id="ly0" value="1" step="0.001"></label>
+          <label>z₀<input type="number" id="lz0" value="1" step="0.001"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="lorenz"> Кут сили задає Лоренц</label>
+      </fieldset>
+      <fieldset>
+        <legend>3. Початкова орієнтація</legend>
+        <div class="seg" id="orient">
+          <button data-v="h">Горизонтально</button>
+          <button data-v="v" class="on">Вертикально</button>
         </div>
       </fieldset>
       <fieldset>
-        <legend>Відтворення</legend>
+        <legend>4. Кути коліс, °</legend>
+        <datalist id="wheel-presets">
+          <option value="0"><option value="45"><option value="90"><option value="135">
+          <option value="180"><option value="-45"><option value="-90">
+        </datalist>
+        <div class="wheels">
+          <label><span>1. Переднє ліве</span><input type="number" class="wheel" list="wheel-presets" value="0.1" step="45"></label>
+          <label><span>2. Переднє праве</span><input type="number" class="wheel" list="wheel-presets" value="0" step="45"></label>
+          <label><span>3. Заднє ліве</span><input type="number" class="wheel" list="wheel-presets" value="0" step="45"></label>
+          <label><span>4. Заднє праве</span><input type="number" class="wheel" list="wheel-presets" value="0" step="45"></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>5. Камера</legend>
+        <label class="check"><input type="checkbox" id="follow" checked> Стежити за валізою</label>
+        <p class="hint">Тягніть поле мишею або крутіть коліщатко (з Shift — вгору-вниз, з Ctrl — масштаб), щоб роздивитися сліди.</p>
+      </fieldset>
+      <fieldset class="twin">
+        <legend>Двійник B</legend>
+        <label class="check"><input type="checkbox" id="twin" checked> Показати валізу B</label>
+        <div class="seg small" id="delta"></div>
+        <p class="hint" id="delta-hint"></p>
+      </fieldset>
+      <fieldset>
+        <legend>Швидкість відтворення</legend>
         <div class="seg small" id="speed">
           <button data-v="1">1×</button>
           <button data-v="3" class="on">3×</button>
           <button data-v="8">8×</button>
         </div>
-        <label class="check"><input type="checkbox" id="tracks" checked> сліди коліс</label>
       </fieldset>
-      <div class="buttons">
-        <button id="start" class="primary">▶ Старт</button>
-        <button id="pause">❚❚ Пауза</button>
-        <button id="reset">↺ Скинути</button>
+      <div class="tools">
+        <button id="start" class="primary"><span>▶</span>Старт</button>
+        <button id="pause"><span>❚❚</span>Пауза</button>
+        <button id="tracks" class="toggle on" aria-pressed="true"><span>〰</span>Сліди коліс</button>
+        <button id="clear"><span>🗑</span>Очистити</button>
+        <button id="save"><span>💾</span>Зберегти</button>
       </div>
     </aside>
 
@@ -80,6 +102,11 @@
       <div class="canvas-wrap floor-wrap">
         <canvas id="floor"></canvas>
         <div class="legend-chip"><span class="dot a"></span>A <span class="dot b"></span>B</div>
+        <div class="zoom">
+          <button id="zin" title="Наблизити">＋</button>
+          <button id="zout" title="Віддалити">－</button>
+          <button id="zall" title="Показати всі сліди">⤢ усе</button>
+        </div>
         <canvas id="inset" class="inset" width="220" height="180"></canvas>
       </div>
       <div class="readouts">

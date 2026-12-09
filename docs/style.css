@@ -45,7 +45,20 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
 label.row { display: grid; grid-template-columns: 1fr 90px; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
 label.check { display: flex; align-items: center; gap: 6px; font-size: 14px; margin-top: 8px; }
 .wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.wheels label { display: grid; grid-template-columns: 16px 1fr; align-items: center; gap: 4px; font-size: 13px; color: var(--dim); }
+.wheels label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--dim); }
+.xyz { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.xyz label { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; color: var(--dim); }
+.xyz input { text-align: center; }
+fieldset.twin { border-top: 1px solid var(--line); padding-top: 10px; }
+.tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 6px; }
+.tools button { font: inherit; font-size: 11px; line-height: 1.2; padding: 6px 2px; border-radius: 9px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.tools button span { font-size: 16px; line-height: 1; }
+.tools button.primary { background: var(--orange); border-color: var(--orange); color: #fff; font-weight: 600; }
+.tools button.toggle.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.tools button:hover { filter: brightness(0.96); }
+.floor-wrap { cursor: grab; touch-action: none; }
+.floor-wrap:active { cursor: grabbing; }
 
 .buttons { display: flex; gap: 6px; margin-top: 6px; }
 .buttons button { flex: 1; font: inherit; font-size: 14px; padding: 9px 6px; border-radius: 9px;
@@ -86,3 +99,6 @@ label.check { display: flex; align-items: center; gap: 6px; font-size: 14px; mar
 .about a { color: var(--sky); }
 blockquote { margin: 22px 0 0; padding: 12px 18px; border-left: 4px solid var(--gold); background: var(--card); border-radius: 0 10px 10px 0; font-style: italic; }
 blockquote cite { display: block; font-style: normal; color: var(--dim); margin-top: 6px; font-size: 14px; }
+.zoom { position: absolute; left: 10px; bottom: 30px; display: flex; gap: 4px; }
+.zoom button { font: inherit; font-size: 13px; min-width: 32px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line);
+  background: rgba(251, 248, 240, 0.92); color: var(--ink); cursor: pointer; }
