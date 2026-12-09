@@ -60,7 +60,8 @@ results/                числові результати; numbers.tex під�
 docs/                   інтерактивний сайт (GitHub Pages): sim.js — фізика валізи й Лоренц, app.js — інтерфейс
 presentation/
   main.tex, main.pdf    презентація
-  speech.md, speech.pdf текст доповіді
+  speech.md, speech.pdf текст доповіді з таймінгом, підказками й відповідями на запитання
+  talk.md, talk.pdf     чистовий текст доповіді для читання вголос
   beamerthemeNight.sty  власна тема оформлення
 ```
 
@@ -97,4 +98,4 @@ cd presentation && latexmk -xelatex main.tex
 | 18–19 | Висновки, дякую за увагу |
 | 20–24 | Запасні: асиміляція даних, водяне колесо, хаотичний зв'язок, нейромережа, SINDy |
 
-Текст доповіді: [`presentation/speech.md`](presentation/speech.md).
+Текст доповіді для читання: [`presentation/talk.pdf`](presentation/talk.pdf); з таймінгом і запитаннями: [`presentation/speech.pdf`](presentation/speech.pdf).
