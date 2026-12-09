@@ -50,6 +50,26 @@
   \end{tikzpicture}
 \end{frame}}
 
+\newcommand{\siteurl}{https://lizabugirrr.github.io/lorenz-attractor-deterministic-chaos/}
+\begin{frame}[c]{Спробуйте самі}
+  \begin{columns}[c]
+    \begin{column}{0.36\textwidth}
+      \centering
+      \href{\siteurl}{\colorbox{white}{\qrcode[height=4.3cm]{\siteurl}}}\\[0.6em]
+      \footnotesize\href{\siteurl}{\texttt{lizabugirrr.github.io/\\lorenz-attractor-deterministic-chaos}}
+    \end{column}
+    \begin{column}{0.6\textwidth}
+      \large Відкрийте нашу інтерактивну лабораторію зараз:\\[0.3em]\small\dimtxt{усе, що покажемо далі, можна покрутити самому}\\[0.9em]
+      \small
+      \gl{Валіза.} Дві однакові валізи; одна відрізняється на $0.0001^\circ$ у куті колеса.
+      Видно, коли саме вони роз'їдуться, і графік $\log|\theta_A-\theta_B|$ росте по прямій.\\[0.7em]
+      \gl{Атрактор.} Два прогнози на відстані $\delta_0$ у 3D. Повзунок $r$ проводить через усі пороги:
+      $1$, $13.93$, $24.06$, $\tfrac{470}{19}$. Виміряний $T_p$ порівнюється з $\tfrac{1}{\lambda_1}\ln\tfrac{1}{\delta_0}$.\\[0.7em]
+      \dimtxt{\footnotesize Фізика валізи та сама, що в нашій Python-симуляції, і збігається з нею до $10^{-15}$.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
 % =====================================================================
 % I. ДЕТЕРМІНОВАНИЙ ХАОС НА ПРИКЛАДІ ВАЛІЗИ (без атрактора: мала зміна кута одного колеса)
 % =====================================================================
@@ -331,25 +351,6 @@
   \footnotesize\dimtxt{Код власний (Python + Numba), формули перевірено в SymPy, коректність коду перевіряють 11 тестів.}
 \end{frame}
 
-\newcommand{\siteurl}{https://lizabugirrr.github.io/lorenz-attractor-deterministic-chaos/}
-\begin{frame}[c]{Спробуйте самі}
-  \begin{columns}[c]
-    \begin{column}{0.36\textwidth}
-      \centering
-      \href{\siteurl}{\colorbox{white}{\qrcode[height=4.3cm]{\siteurl}}}\\[0.6em]
-      \footnotesize\href{\siteurl}{\texttt{lizabugirrr.github.io/\\lorenz-attractor-deterministic-chaos}}
-    \end{column}
-    \begin{column}{0.6\textwidth}
-      \large Наша інтерактивна лабораторія просто в браузері:\\[1em]
-      \small
-      \gl{Валіза.} Дві однакові валізи; одна відрізняється на $0.0001^\circ$ у куті колеса.
-      Видно, коли саме вони роз'їдуться, і графік $\log|\theta_A-\theta_B|$ росте по прямій.\\[0.7em]
-      \gl{Атрактор.} Два прогнози на відстані $\delta_0$ у 3D. Повзунок $r$ проводить через усі пороги:
-      $1$, $13.93$, $24.06$, $\tfrac{470}{19}$. Виміряний $T_p$ порівнюється з $\tfrac{1}{\lambda_1}\ln\tfrac{1}{\delta_0}$.\\[0.7em]
-      \dimtxt{\footnotesize Фізика валізи та сама, що в нашій Python-симуляції, і збігається з нею до $10^{-15}$.}
-    \end{column}
-  \end{columns}
-\end{frame}
 
 % =====================================================================
 % VI. ВИСНОВКИ І ДЯКУЮ
