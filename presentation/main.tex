@@ -13,6 +13,7 @@
 \setmathfont{Fira Math}
 \setmathrm{FiraSans}[Extension=.otf,UprightFont=*-Book,BoldFont=*-SemiBold]
 \usepackage[ukrainian]{babel}
+\usepackage{qrcode}
 
 \graphicspath{{../figures/}}
 \input{../results/numbers.tex}
@@ -237,6 +238,29 @@
   Міняємо лише старт $x_0$ з $1$ на $1.001$. Перші 13 с шляхи однакові, а потім розходяться на десятки метрів.
 \end{frame}
 
+% ---------------------------------------------------------------------
+% 8а. ІНТЕРАКТИВНА ЛАБОРАТОРІЯ (docs/, GitHub Pages)
+% ---------------------------------------------------------------------
+\newcommand{\siteurl}{https://lizabugirrr.github.io/lorenz-attractor-deterministic-chaos/}
+\begin{frame}[c]{Спробуйте самі}
+  \begin{columns}[c]
+    \begin{column}{0.36\textwidth}
+      \centering
+      \href{\siteurl}{\colorbox{white}{\qrcode[height=4.3cm]{\siteurl}}}\\[0.6em]
+      \footnotesize\href{\siteurl}{\texttt{lizabugirrr.github.io/\\lorenz-attractor-deterministic-chaos}}
+    \end{column}
+    \begin{column}{0.6\textwidth}
+      \large Наша інтерактивна лабораторія просто в браузері:\\[1em]
+      \small
+      \gl{Валіза.} Дві однакові валізи; одна відрізняється на $0.0001^\circ$ у куті колеса.
+      Видно, коли саме вони роз'їдуться, і графік $\log|\theta_A-\theta_B|$ росте по прямій.\\[0.7em]
+      \gl{Атрактор.} Два прогнози на відстані $\delta_0$ у 3D. Повзунок $r$ проводить через усі пороги:
+      $1$, $13.93$, $24.06$, $\tfrac{470}{19}$. Виміряний $T_p$ порівнюється з $\tfrac{1}{\lambda_1}\ln\tfrac{1}{\delta_0}$.\\[0.7em]
+      \dimtxt{\footnotesize Фізика валізи та сама, що в нашій Python-симуляції, і збігається з нею до $10^{-15}$.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
 % =====================================================================
 % 9. ПОКАЗНИКИ ЛЯПУНОВА
 % =====================================================================
@@ -347,46 +371,7 @@
 \end{frame}
 
 % =====================================================================
-% 14. ВИСНОВКИ
-% =====================================================================
-\begin{frame}[c]{Висновки}
-  \begin{columns}[T]
-    \begin{column}{0.3\textwidth}
-      {\large\bfseries\color{NOrange} Просте буває непередбачуваним}\\[0.6em]
-      \small Вистачило трьох рівнянь.
-    \end{column}
-    \begin{column}{0.3\textwidth}
-      {\large\bfseries\color{NGold} У хаосу є форма}\\[0.6em]
-      \small Де саме буде точка, невідомо. Але вона на «метелику», і середні величини стійкі.
-    \end{column}
-    \begin{column}{0.3\textwidth}
-      {\large\bfseries\color{NTeal} Прогнозувати все одно можна}\\[0.6em]
-      \small Недалеко, з імовірностями і постійно звіряючись із даними.
-    \end{column}
-  \end{columns}
-  \vspace{2.6em}
-  \centering
-  \bigquote{Хаос — це коли теперішнє визначає майбутнє, але наближене теперішнє не визначає наближено майбутнього}{Едвард Лоренц}
-\end{frame}
-
-% =====================================================================
-% 15. ДЯКУЮ
-% =====================================================================
-{\setbeamertemplate{footline}{}
-\setbeamertemplate{background canvas}{}
-\begin{frame}[plain]
-  \begin{tikzpicture}[remember picture,overlay]
-    \fill[NNight] (current page.south west) rectangle (current page.north east);
-    \node[opacity=0.55,inner sep=0] at (current page.center)
-      {\includegraphics[width=\paperwidth,height=\paperheight]{pop_isobars_title.png}};
-    \node[font=\fontsize{30}{34}\selectfont\bfseries,text=NInk] at ($(current page.center)+(0,0.45)$) {Дякую за увагу!};
-    \node[inner sep=0] at ($(current page.center)+(0,-0.35)$) {\Nfront};
-    \node[text=NDim,font=\large] at ($(current page.center)+(0,-1.05)$) {Запитання?};
-  \end{tikzpicture}
-\end{frame}}
-
-% =====================================================================
-% БОНУС: ЛОРЕНЦ ПОЗА ПОГОДОЮ (запасні слайди, experiments/applications.py)
+% 14. ЛОРЕНЦ ПОЗА ПОГОДОЮ (experiments/applications.py)
 % =====================================================================
 \begin{frame}{Де ще зустрічаються ці рівняння}
   \begin{columns}[T]
@@ -490,5 +475,44 @@
     \end{column}
   \end{columns}
 \end{frame}
+
+% =====================================================================
+% 15. ВИСНОВКИ
+% =====================================================================
+\begin{frame}[c]{Висновки}
+  \begin{columns}[T]
+    \begin{column}{0.3\textwidth}
+      {\large\bfseries\color{NOrange} Просте буває непередбачуваним}\\[0.6em]
+      \small Вистачило трьох рівнянь.
+    \end{column}
+    \begin{column}{0.3\textwidth}
+      {\large\bfseries\color{NGold} У хаосу є форма}\\[0.6em]
+      \small Де саме буде точка, невідомо. Але вона на «метелику», і середні величини стійкі.
+    \end{column}
+    \begin{column}{0.3\textwidth}
+      {\large\bfseries\color{NTeal} Прогнозувати все одно можна}\\[0.6em]
+      \small Недалеко, з імовірностями і постійно звіряючись із даними.
+    \end{column}
+  \end{columns}
+  \vspace{2.6em}
+  \centering
+  \bigquote{Хаос — це коли теперішнє визначає майбутнє, але наближене теперішнє не визначає наближено майбутнього}{Едвард Лоренц}
+\end{frame}
+
+% =====================================================================
+% 16. ДЯКУЮ
+% =====================================================================
+{\setbeamertemplate{footline}{}
+\setbeamertemplate{background canvas}{}
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[NNight] (current page.south west) rectangle (current page.north east);
+    \node[opacity=0.55,inner sep=0] at (current page.center)
+      {\includegraphics[width=\paperwidth,height=\paperheight]{pop_isobars_title.png}};
+    \node[font=\fontsize{30}{34}\selectfont\bfseries,text=NInk] at ($(current page.center)+(0,0.45)$) {Дякую за увагу!};
+    \node[inner sep=0] at ($(current page.center)+(0,-0.35)$) {\Nfront};
+    \node[text=NDim,font=\large] at ($(current page.center)+(0,-1.05)$) {Запитання?};
+  \end{tikzpicture}
+\end{frame}}
 
 \end{document}

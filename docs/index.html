@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ефект метелика — інтерактивна лабораторія</title>
+<meta name="description" content="Валіза на коліщатах і атрактор Лоренца: детермінований хаос у браузері.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Ефект метелика</h1>
+    <p>Дивний атрактор Лоренца та детермінований хаос — інтерактивна лабораторія</p>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="suitcase" aria-selected="true">Валіза</button>
+    <button role="tab" data-tab="lorenz" aria-selected="false">Атрактор</button>
+    <button role="tab" data-tab="about" aria-selected="false">Про проєкт</button>
+  </nav>
+</header>
+
+<main>
+<!-- ===================================================== ВАЛІЗА -->
+<section id="tab-suitcase" class="tab active">
+  <div class="lead">
+    <b>Дві однакові валізи, A і B.</b> Жодної випадковості, лише закони Ньютона: тертя коліс, поворот коліщат, момент сили.
+    Валіза B відрізняється від A на крихітну величину δ. Натисніть <b>▶ Старт</b> і дивіться, коли вони роз'їдуться.
+  </div>
+  <div class="layout">
+    <aside class="panel">
+      <fieldset>
+        <legend>Сценарій</legend>
+        <div class="seg" id="mode">
+          <button data-v="push" class="on">Рівний поштовх</button>
+          <button data-v="lorenz">Штовхає Лоренц</button>
+        </div>
+        <p class="hint" id="mode-hint"></p>
+      </fieldset>
+      <fieldset>
+        <legend id="delta-legend">Відмінність B від A</legend>
+        <div class="seg small" id="delta"></div>
+        <p class="hint" id="delta-hint"></p>
+      </fieldset>
+      <fieldset>
+        <legend>Сила</legend>
+        <div class="seg" id="action">
+          <button data-v="push" class="on">Штовхати</button>
+          <button data-v="pull">Тягнути</button>
+        </div>
+        <label class="row">Кут сили, °
+          <input type="number" id="angle" value="0" step="5"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Кути коліщат валізи A, °</legend>
+        <div class="wheels">
+          <label>1 <input type="number" class="wheel" value="0.1" step="5"></label>
+          <label>2 <input type="number" class="wheel" value="0" step="5"></label>
+          <label>3 <input type="number" class="wheel" value="0" step="5"></label>
+          <label>4 <input type="number" class="wheel" value="0" step="5"></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Відтворення</legend>
+        <div class="seg small" id="speed">
+          <button data-v="1">1×</button>
+          <button data-v="3" class="on">3×</button>
+          <button data-v="8">8×</button>
+        </div>
+        <label class="check"><input type="checkbox" id="tracks" checked> сліди коліс</label>
+      </fieldset>
+      <div class="buttons">
+        <button id="start" class="primary">▶ Старт</button>
+        <button id="pause">❚❚ Пауза</button>
+        <button id="reset">↺ Скинути</button>
+      </div>
+    </aside>
+
+    <div class="stage">
+      <div class="canvas-wrap floor-wrap">
+        <canvas id="floor"></canvas>
+        <div class="legend-chip"><span class="dot a"></span>A <span class="dot b"></span>B</div>
+        <canvas id="inset" class="inset" width="220" height="180"></canvas>
+      </div>
+      <div class="readouts">
+        <div><span>час</span><b id="r-t">0.00 с</b></div>
+        <div><span>поворот A</span><b id="r-a">—</b></div>
+        <div><span>поворот B</span><b id="r-b">—</b></div>
+        <div><span>різниця кутів</span><b id="r-d">—</b></div>
+        <div><span>відстань між валізами</span><b id="r-s">—</b></div>
+      </div>
+      <div class="canvas-wrap chart-wrap">
+        <canvas id="chart"></canvas>
+      </div>
+      <p class="caption">Графік: різниця кутів повороту валіз |θ<sub>A</sub> − θ<sub>B</sub>| у логарифмічному масштабі.
+        Пряма ділянка означає експоненційний ріст похибки, як e<sup>λt</sup> у системі Лоренца.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== АТРАКТОР -->
+<section id="tab-lorenz" class="tab">
+  <div class="lead">
+    <b>Два прогнози погоди</b> за моделлю Лоренца
+    <span class="eq">ẋ = σ(y − x), ẏ = x(r − z) − y, ż = xy − βz</span>
+    стартують на відстані δ<sub>0</sub>. Спочатку їх не розрізнити, потім вони живуть кожен своїм життям.
+    Тягніть атрактор мишею, щоб повернути.
+  </div>
+  <div class="layout">
+    <aside class="panel">
+      <fieldset>
+        <legend>Початкова різниця δ<sub>0</sub></legend>
+        <input type="range" id="l-delta" min="1" max="14" value="9" step="1">
+        <p class="value" id="l-delta-v">10⁻⁹</p>
+      </fieldset>
+      <fieldset>
+        <legend>Нагрів r</legend>
+        <input type="range" id="l-r" min="0.5" max="35" value="28" step="0.1">
+        <p class="value" id="l-r-v">28.0</p>
+        <p class="hint" id="l-r-regime"></p>
+        <div class="seg small" id="r-presets">
+          <button data-v="0.8">0.8</button>
+          <button data-v="10">10</button>
+          <button data-v="20">20</button>
+          <button data-v="24.4">24.4</button>
+          <button data-v="28" class="on">28</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Швидкість</legend>
+        <input type="range" id="l-speed" min="1" max="30" value="8" step="1">
+      </fieldset>
+      <div class="buttons">
+        <button id="l-start" class="primary">↺ Почати знову</button>
+        <button id="l-pause">❚❚ Пауза</button>
+      </div>
+      <div class="facts">
+        <div><span>час</span><b id="l-t">0.0</b></div>
+        <div><span>відстань δ(t)</span><b id="l-d">—</b></div>
+        <div><span>прогноз вийшов з ладу (δ &gt; 1)</span><b id="l-tp">—</b></div>
+        <div><span>теорія: T<sub>p</sub> = ln(1/δ<sub>0</sub>)/λ<sub>1</sub></span><b id="l-tpth">—</b></div>
+      </div>
+    </aside>
+    <div class="stage">
+      <div class="canvas-wrap attr-wrap">
+        <canvas id="attr"></canvas>
+        <div class="legend-chip"><span class="dot a"></span>прогноз 1 <span class="dot b"></span>прогноз 2</div>
+      </div>
+      <div class="canvas-wrap chart-wrap">
+        <canvas id="lchart"></canvas>
+      </div>
+      <p class="caption">Графік: log<sub>10</sub> δ(t). Пунктир — теорія δ<sub>0</sub>e<sup>λ<sub>1</sub>t</sup> з λ<sub>1</sub> = 0.906
+        (наш результат алгоритмом Бенеттіна, для r = 28). Різниця подвоюється кожні ≈ 0.77 одиниці часу,
+        поки не стане розміром із сам атрактор.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== ПРО ПРОЄКТ -->
+<section id="tab-about" class="tab">
+  <div class="about">
+    <h2>Про проєкт</h2>
+    <p>Семестровий проєкт з дисципліни «Динамічні системи», 2026.
+      Команда: <b>Сучок Катерина, Шопська Анастасія, Бугір Єлизавета</b>.</p>
+
+    <h3>Що тут показано</h3>
+    <ul>
+      <li><b>Валіза.</b> Модель твердого тіла з чотирма поворотними коліщатами: бічне тертя
+        −μN·tanh(ковзання/v<sub>s</sub>), опір коченню, винос колеса, інерція повороту.
+        Інтегрування напівнеявним методом Ейлера, 1000 кроків на секунду. Код той самий, що й у
+        <code>suitcase_lorenz_attractor.py</code>, перенесений у JavaScript.</li>
+      <li><b>Атрактор.</b> Система Лоренца, σ = 10, β = 8/3, метод Рунге–Кутти 4-го порядку.
+        Пороги за r: 1 (з'являються вали), 13.93 (гомоклінічний вибух), 24.06 (народжується атрактор),
+        470/19 ≈ 24.74 (субкритична біфуркація Хопфа).</li>
+    </ul>
+
+    <h3>Цікавий факт</h3>
+    <p>Ми перевірили, що браузерна версія валізи дає ті самі числа, що й Python, з точністю до 10<sup>−15</sup>.
+      Але приблизно через 14 секунд симуляції шляхи все одно розходяться: Python і JavaScript додають
+      числа в трохи іншому порядку, і різниця в останньому біті росте експоненційно. Навіть похибка
+      заокруглення комп'ютера — це «метелик».</p>
+
+    <h3>Наші результати</h3>
+    <table>
+      <tr><th>величина</th><th>у нас</th><th>у літературі</th></tr>
+      <tr><td>найбільший показник Ляпунова λ<sub>1</sub></td><td>0.9058</td><td>0.9056</td></tr>
+      <tr><td>сума показників = div f</td><td>−13.6667</td><td>−(σ+1+β)</td></tr>
+      <tr><td>розмірність Каплана–Йорке</td><td>2.062</td><td>2.06</td></tr>
+      <tr><td>кореляційна розмірність</td><td>2.07</td><td>2.05</td></tr>
+      <tr><td>гомоклінічний вибух, r</td><td>13.9266</td><td>13.926</td></tr>
+      <tr><td>народження атрактора, r</td><td>24.058</td><td>24.06</td></tr>
+    </table>
+
+    <h3>Матеріали</h3>
+    <ul class="links">
+      <li><a href="https://github.com/lizabugirrr/lorenz-attractor-deterministic-chaos">Репозиторій з кодом</a></li>
+      <li><a href="https://github.com/lizabugirrr/lorenz-attractor-deterministic-chaos/blob/main/presentation/main.pdf">Презентація (PDF)</a></li>
+      <li><a href="https://github.com/lizabugirrr/lorenz-attractor-deterministic-chaos/blob/main/report/study.pdf">Розгорнуте дослідження (PDF)</a></li>
+    </ul>
+    <blockquote>«Хаос — це коли теперішнє визначає майбутнє, але наближене теперішнє не визначає наближено майбутнього».
+      <cite>Едвард Лоренц</cite></blockquote>
+  </div>
+</section>
+</main>
+
+<script src="sim.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
