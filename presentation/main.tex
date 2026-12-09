@@ -303,6 +303,34 @@
   \end{columns}
 \end{frame}
 
+\begin{frame}{Ансамблевий прогноз}
+  \begin{columns}[c]
+    \begin{column}{0.6\textwidth}
+      \includegraphics[width=\linewidth]{pop_ensemble.png}
+    \end{column}
+    \begin{column}{0.37\textwidth}
+      \small Замість одного прогнозу запускають багато, щоразу з трохи іншого старту. Це \gl{ансамбль}.\\[0.9em]
+      Якщо прогнози тримаються разом, їм можна довіряти. Якщо розбіглися віялом, ми \gl{не знаємо}, і це теж корисно знати.\\[0.9em]
+      \dimtxt{\footnotesize Європейський центр прогнозів (ECMWF) двічі на добу запускає 51 такий варіант.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[c]{Перевірка результатів}
+  \centering\small
+  \renewcommand{\arraystretch}{1.45}
+  \begin{tabular}{lcc}
+    \textcolor{NDim}{що рахувалося} & \textcolor{NDim}{у нас} & \textcolor{NDim}{у літературі}\\
+    найбільший показник Ляпунова & \gl{\lamOne} & 0.9056\\
+    розмірність Каплана--Йорке & \gl{\DKY} & 2.06\\
+    кореляційна розмірність & \gl{\DTwo} & 2.05\\
+    поява перших нерегулярних орбіт, $r$ & \gl{\rHom} & 13.926\\
+    народження атрактора, $r$ & \gl{\rAlo} & 24.06\\
+  \end{tabular}
+  \\[1.6em]
+  \footnotesize\dimtxt{Код власний (Python + Numba), формули перевірено в SymPy, коректність коду перевіряють 11 тестів.}
+\end{frame}
+
 \newcommand{\siteurl}{https://lizabugirrr.github.io/lorenz-attractor-deterministic-chaos/}
 \begin{frame}[c]{Спробуйте самі}
   \begin{columns}[c]
@@ -324,39 +352,8 @@
 \end{frame}
 
 % =====================================================================
-% ДЯКУЮ
+% VI. ВИСНОВКИ І ДЯКУЮ
 % =====================================================================
-{\setbeamertemplate{footline}{}
-\setbeamertemplate{background canvas}{}
-\begin{frame}[plain]
-  \begin{tikzpicture}[remember picture,overlay]
-    \fill[NNight] (current page.south west) rectangle (current page.north east);
-    \node[opacity=0.55,inner sep=0] at (current page.center)
-      {\includegraphics[width=\paperwidth,height=\paperheight]{pop_isobars_title.png}};
-    \node[font=\fontsize{30}{34}\selectfont\bfseries,text=NInk] at ($(current page.center)+(0,0.45)$) {Дякую за увагу!};
-    \node[inner sep=0] at ($(current page.center)+(0,-0.35)$) {\Nfront};
-    \node[text=NDim,font=\large] at ($(current page.center)+(0,-1.05)$) {Запитання?};
-  \end{tikzpicture}
-\end{frame}}
-
-% =====================================================================
-% ЗАПАСНІ СЛАЙДИ (для запитань, не входять у доповідь)
-% =====================================================================
-\begin{frame}[c]{Перевірка результатів}
-  \centering\small
-  \renewcommand{\arraystretch}{1.45}
-  \begin{tabular}{lcc}
-    \textcolor{NDim}{що рахувалося} & \textcolor{NDim}{у нас} & \textcolor{NDim}{у літературі}\\
-    найбільший показник Ляпунова & \gl{\lamOne} & 0.9056\\
-    розмірність Каплана--Йорке & \gl{\DKY} & 2.06\\
-    кореляційна розмірність & \gl{\DTwo} & 2.05\\
-    поява перших нерегулярних орбіт, $r$ & \gl{\rHom} & 13.926\\
-    народження атрактора, $r$ & \gl{\rAlo} & 24.06\\
-  \end{tabular}
-  \\[1.6em]
-  \footnotesize\dimtxt{Код власний (Python + Numba), формули перевірено в SymPy, коректність коду перевіряють 11 тестів.}
-\end{frame}
-
 \begin{frame}[c]{Висновки}
   \begin{columns}[T]
     \begin{column}{0.3\textwidth}
@@ -377,19 +374,22 @@
   \bigquote{Хаос — це коли теперішнє визначає майбутнє, але наближене теперішнє не визначає наближено майбутнього}{Едвард Лоренц}
 \end{frame}
 
-\begin{frame}{Ансамблевий прогноз}
-  \begin{columns}[c]
-    \begin{column}{0.6\textwidth}
-      \includegraphics[width=\linewidth]{pop_ensemble.png}
-    \end{column}
-    \begin{column}{0.37\textwidth}
-      \small Замість одного прогнозу запускають багато, щоразу з трохи іншого старту. Це \gl{ансамбль}.\\[0.9em]
-      Якщо прогнози тримаються разом, їм можна довіряти. Якщо розбіглися віялом, ми \gl{не знаємо}, і це теж корисно знати.\\[0.9em]
-      \dimtxt{\footnotesize Європейський центр прогнозів (ECMWF) двічі на добу запускає 51 такий варіант.}
-    \end{column}
-  \end{columns}
-\end{frame}
+{\setbeamertemplate{footline}{}
+\setbeamertemplate{background canvas}{}
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[NNight] (current page.south west) rectangle (current page.north east);
+    \node[opacity=0.55,inner sep=0] at (current page.center)
+      {\includegraphics[width=\paperwidth,height=\paperheight]{pop_isobars_title.png}};
+    \node[font=\fontsize{30}{34}\selectfont\bfseries,text=NInk] at ($(current page.center)+(0,0.45)$) {Дякую за увагу!};
+    \node[inner sep=0] at ($(current page.center)+(0,-0.35)$) {\Nfront};
+    \node[text=NDim,font=\large] at ($(current page.center)+(0,-1.05)$) {Запитання?};
+  \end{tikzpicture}
+\end{frame}}
 
+% =====================================================================
+% ЗАПАСНІ СЛАЙДИ (для запитань, не входять у доповідь)
+% =====================================================================
 \begin{frame}{Асиміляція даних}
   \centering
   \includegraphics[height=0.42\textheight]{pop_enkf.png}\\[0.4em]
