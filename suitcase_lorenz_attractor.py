@@ -5,6 +5,7 @@ from matplotlib.patches import Rectangle, Polygon
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import numpy as np
 import random, colorsys
+from tkinter import ttk, filedialog
 
 class SuitcaseSimulation:
     def __init__(self, root):
@@ -53,8 +54,10 @@ class SuitcaseSimulation:
         self.c_rr = 0.02           # rolling resistance coefficient
         self.c_air = 1.0           # small viscous drag (N s/m)
         self.v_s = 0.05            # tanh smoothing velocity (m/s)
-        self.force_mag = 12.0      # handle force (N)
         self.substeps = 20         # physics substeps per frame (keeps it stable)
+        self.force_mag = 40.0      # SPEED: handle force in N (top speed is roughly force_mag / c_air)
+        self.sim_rate = 3          # SPEED: physics frames computed per redraw (playback speed multiplier)
+        self.frame_delay = 1       # ms between redraws (1 = as fast as the computer can draw)
         self.max_steps = 400
 
         # Wheel mounts (swivel axes) in body frame
@@ -72,8 +75,9 @@ class SuitcaseSimulation:
         # --- Camera / track ---
         self.view_h = 2.2          # visible height in meters (width follows the window shape)
         self.view_cx = -0.3        # camera center on the X axis
-        self.lane_half = 1.0       # lane half-width: run stops if |y| exceeds it
+        self.view_cy = 0.0   # camera center on the Y axis
         self.drag_x = None
+        self.drag_y = None
 
         self.old_trails = []   # finished trails from previous runs
         self.wheel_trails = [([], []) for _ in range(4)]   # (xs, ys) per wheel, current ride
@@ -140,20 +144,25 @@ class SuitcaseSimulation:
     def on_press(self, event):
         if event.button == 1 and event.inaxes == self.ax and event.xdata is not None:
             self.drag_x = event.xdata
+            self.drag_y = event.ydata
+
+    def on_release(self, event):
+        self.drag_x = None
 
     def on_drag(self, event):
         if self.drag_x is None or event.xdata is None:
             return
         self.follow_var.set(False)
-        self.view_cx += self.drag_x - event.xdata   # keeps the grabbed point under the cursor
+        self.view_cx += self.drag_x - event.xdata
+        self.view_cy += self.drag_y - event.ydata
         self.plot_scene()
-
-    def on_release(self, event):
-        self.drag_x = None
 
     def on_scroll(self, event):
         self.follow_var.set(False)
-        self.view_cx -= event.step * self.view_width() * 0.1
+        if event.key == 'shift':      # Shift + wheel = vertical
+            self.view_cy += event.step * self.view_h * 0.1
+        else:                         # wheel = horizontal
+            self.view_cx -= event.step * self.view_width() * 0.1
         self.plot_scene()
 
     def setup_ui(self):
@@ -243,23 +252,29 @@ class SuitcaseSimulation:
                         command=self.plot_scene).pack(anchor='w')
         ttk.Label(cam_frame, text="Drag or scroll to pan").pack(anchor='w')
 
-        # Buttons: Start + wheel-tracks toggle, same line, text centred
-        style = ttk.Style()
-        style.configure("Center.TButton", anchor="center", justify="center")
-        style.configure("Center.Toolbutton", anchor="center", justify="center")
-
         btn_frame = ttk.Frame(left_panel)
-        btn_frame.pack(pady=(10, 0))
+        btn_frame.pack(fill=tk.X, pady=(10, 0))
+
+        for col in range(4):
+            btn_frame.columnconfigure(col, weight=1, uniform="btn")
 
         ttk.Button(btn_frame, text="▶\nStart", style="Center.TButton",
-                   command=self.start_simulation, width=8
-                   ).grid(row=0, column=0, padx=(0, 6), ipady=4)
+                   command=self.start_simulation, width=5
+                   ).grid(row=0, column=0, padx=2, sticky="ew", ipady=4)
 
         self.wheels_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(btn_frame, text="Wheel\ntracks", variable=self.wheels_var,
                         style="Center.Toolbutton", command=self.plot_scene,
-                        width=8
-                        ).grid(row=0, column=1, padx=(6, 0), ipady=4)
+                        width=5
+                        ).grid(row=0, column=1, padx=2, sticky="ew", ipady=4)
+
+        ttk.Button(btn_frame, text="🗑\nClear", style="Center.TButton",
+                   command=self.clear_tracks, width=5
+                   ).grid(row=0, column=2, padx=2, sticky="ew", ipady=4)
+
+        ttk.Button(btn_frame, text="💾\nSave", style="Center.TButton",
+                   command=self.save_image, width=5
+                   ).grid(row=0, column=3, padx=2, sticky="ew", ipady=4)
 
         # --- Right Panel (Plot) ---
         right_panel = ttk.Frame(self.root)
@@ -279,6 +294,118 @@ class SuitcaseSimulation:
         self.canvas.get_tk_widget().bind("<Configure>", lambda e: self.plot_scene(), add='+')
 
         self.reset_simulation()
+
+    def clear_tracks(self):
+        """Remove all tracks: suitcase, wheels and Lorenz plot (old and current)."""
+        self.old_trails = []
+        self.trail_x, self.trail_y = [], []
+        self.wheel_trails = [([], []) for _ in range(4)]
+        self.lorenz_trail = []
+        self.plot_scene()
+
+    def save_image(self):
+        path = filedialog.asksaveasfilename(
+            defaultextension=".png",
+            filetypes=[("PNG image", "*.png"), ("JPEG image", "*.jpg")],
+            title="Save picture of the field")
+        if not path:
+            return
+
+        # ---- 1. Collect every point that will be drawn ----
+        xs, ys = [], []
+        def add(a, b):
+            if len(a):
+                xs.append(np.asarray(a, dtype=float))
+                ys.append(np.asarray(b, dtype=float))
+
+        show_wheels = self.wheels_var.get()
+        for ox, oy, wt, col, lt in self.old_trails:
+            add(ox, oy)
+            if show_wheels:
+                for wx_, wy_ in wt:
+                    add(wx_, wy_)
+        add(self.trail_x, self.trail_y)
+        if show_wheels:
+            for wx_, wy_ in self.wheel_trails:
+                add(wx_, wy_)
+
+        # Suitcase body and wheels at their current position
+        body = self.get_rotated_rect(self.x, self.y, self.width, self.length, self.theta)
+        add(body[:, 0], body[:, 1])
+        c, s = np.cos(self.theta), np.sin(self.theta)
+        wheel_polys = []
+        for i, (wx, wy) in enumerate(self.wheel_mounts):
+            phi = self.wheel_angles[i]
+            rx = self.x + (wx * c - wy * s) - self.trail * np.cos(phi)
+            ry = self.y + (wx * s + wy * c) - self.trail * np.sin(phi)
+            wc = self.get_rotated_rect(rx, ry, 0.08, 0.12, phi)
+            wheel_polys.append(wc)
+            add(wc[:, 0], wc[:, 1])
+
+        xmin, xmax = min(a.min() for a in xs), max(a.max() for a in xs)
+        ymin, ymax = min(a.min() for a in ys), max(a.max() for a in ys)
+
+        # ---- 2. Image size: 1 m = same number of pixels on both axes ----
+        dpi, pad_px, max_px = 100, 30, 8000        # pad_px = border in pixels
+        W, H = max(xmax - xmin, 0.5), max(ymax - ymin, 0.5)
+        ppm = min(300.0, (max_px - 2 * pad_px) / max(W, H))   # pixels per meter
+        wpx = int(np.ceil(W * ppm + 2 * pad_px))
+        hpx = int(np.ceil(H * ppm + 2 * pad_px))
+        cx, cy = (xmin + xmax) / 2, (ymin + ymax) / 2
+
+        fig = Figure(figsize=(wpx / dpi, hpx / dpi), dpi=dpi)
+        ax = fig.add_axes([0, 0, 1, 1])             # axes fill the whole picture
+        ax.set_xlim(cx - wpx / ppm / 2, cx + wpx / ppm / 2)
+        ax.set_ylim(cy - hpx / ppm / 2, cy + hpx / ppm / 2)
+        ax.set_facecolor('#f8f9fa')
+
+        # Grid every 0.5 m, no tick labels (they would need extra margin)
+        step = 0.5
+        x0, x1 = ax.get_xlim(); y0, y1 = ax.get_ylim()
+        ax.set_xticks(np.arange(np.floor(x0 / step) * step, x1 + step, step))
+        ax.set_yticks(np.arange(np.floor(y0 / step) * step, y1 + step, step))
+        ax.tick_params(labelbottom=False, labelleft=False, length=0)
+        ax.grid(True, linestyle=':', alpha=0.6)
+
+        # ---- 3. Draw tracks, suitcase, wheels ----
+        rides = [(ox, oy, wt, col) for ox, oy, wt, col, lt in self.old_trails]
+        rides.append((self.trail_x, self.trail_y, self.wheel_trails, self.ride_color))
+        for ox, oy, wt, col in rides:
+            if len(ox):
+                ax.plot(ox, oy, color=col, linewidth=1.5, linestyle='--', alpha=0.6)
+            if show_wheels:
+                for wx_, wy_ in wt:
+                    if len(wx_):
+                        ax.plot(wx_, wy_, color=col, linewidth=1.3, alpha=0.9)
+
+        ax.add_patch(Polygon(body, closed=True, facecolor='#add8e6',
+                             edgecolor='black', linewidth=2, zorder=3))
+        for wc in wheel_polys:
+            ax.add_patch(Polygon(wc, closed=True, facecolor='black',
+                                 edgecolor='black', zorder=5))
+        ax.text(0.01, 0.01, f"grid = 0.5 m   |   {wpx}x{hpx} px",
+                transform=ax.transAxes, fontsize=8, color='gray')
+
+        fig.savefig(path, dpi=dpi)                  # no bbox_inches='tight': keeps the exact size
+
+        # ---- 4. Lorenz plot goes into a second file, if there is any data ----
+        lorenz = [lt for *_, lt in self.old_trails if lt]
+        cols = [col for ox, oy, wt, col, lt in self.old_trails if lt]
+        if self.lorenz_trail:
+            lorenz.append(self.lorenz_trail)
+            cols.append(self.ride_color)
+        if lorenz:
+            lf = Figure(figsize=(6, 5), dpi=150)
+            la = lf.add_subplot(111)
+            for lt, col in zip(lorenz, cols):
+                pts = np.array(lt[::5])
+                la.plot(pts[:, 0], pts[:, 1], color=col, linewidth=0.7)
+            la.set_title("Lorenz attractor (x–z)")
+            la.set_xlabel("x"); la.set_ylabel("z")
+            la.grid(True, linestyle=':', alpha=0.5)
+            lf.tight_layout()
+            base, ext = path.rsplit('.', 1) if '.' in path else (path, 'png')
+            lf.savefig(f"{base}_lorenz.{ext}")
 
     # --- Event Handlers ---
     def on_change(self, event=None):
@@ -363,43 +490,38 @@ class SuitcaseSimulation:
             return
 
         base = np.radians(angle_deg)
-        e = np.array([np.cos(base), np.sin(base)])      # intended direction
-        n = np.array([-e[1], e[0]])                     # sideways direction
+        e = np.array([np.cos(base), np.sin(base)])
+        n = np.array([-e[1], e[0]])
         action = self.action_var.get()
         h = self.dt / self.substeps
 
-        for _ in range(self.substeps):
-            F_dir = e.copy()
-            if self.lorenz_var.get():
-                self.lorenz_step(h)
-                lx, ly, lz = self.lorenz_state
-                self.lorenz_trail.append((lx, lz))
-                lat = np.clip(lx / 20.0, -1, 1)
-                lon = np.clip((lz - 24.0) / 25.0, -1, 1)
-                F_dir = e * (1 + self.lorenz_lon * lon) + n * self.lorenz_lat * lat
-            F_world = self.force_mag * F_dir
-            self.physics_step(F_world, action, h)
+        for _ in range(self.sim_rate):
+            for _ in range(self.substeps):
+                F_dir = e.copy()
+                if self.lorenz_var.get():
+                    self.lorenz_step(h)
+                    lx, ly, lz = self.lorenz_state
+                    self.lorenz_trail.append((lx, lz))
+                    lat = np.clip(lx / 20.0, -1, 1)
+                    lon = np.clip((lz - 24.0) / 25.0, -1, 1)
+                    F_dir = e * (1 + self.lorenz_lon * lon) + n * self.lorenz_lat * lat
+                self.physics_step(self.force_mag * F_dir, action, h)
+
+            self.trail_x.append(self.x)
+            self.trail_y.append(self.y)
+            for i, (px, py) in enumerate(self.wheel_contact_points()):
+                self.wheel_trails[i][0].append(px)
+                self.wheel_trails[i][1].append(py)
 
         self.force_angle_deg = np.degrees(np.arctan2(F_dir[1], F_dir[0]))
-
-        self.trail_x.append(self.x)
-        self.trail_y.append(self.y)
-        for i, (px, py) in enumerate(self.wheel_contact_points()):
-            self.wheel_trails[i][0].append(px)
-            self.wheel_trails[i][1].append(py)
-        del self.trail_x[:-3000], self.trail_y[:-3000]
-
-        self.trail_x.append(self.x)
-        self.trail_y.append(self.y)
-        del self.trail_x[:-3000], self.trail_y[:-3000]   # keep the last 3000 points
         self.step_count += 1
         self.plot_scene()
 
-        if abs(self.y) > self.lane_half or self.step_count >= self.max_steps:
+        if self.step_count >= self.max_steps:
             self.running = False
             self.after_id = None
         else:
-            self.after_id = self.root.after(20, lambda: self.simulate_step(angle_deg))
+            self.after_id = self.root.after(self.frame_delay, lambda: self.simulate_step(angle_deg))
 
     def reset_state(self):
         """Reset only the physics state (not the UI controls)."""
@@ -415,6 +537,7 @@ class SuitcaseSimulation:
         self.set_wheel_angles()
         self.wheel_rates = np.zeros(4)
         self.view_cx = self.x
+        self.view_cy = self.y
         self.wheel_trails = [([], []) for _ in range(4)]
         self.ride_color = self.new_ride_color()
 
@@ -441,11 +564,6 @@ class SuitcaseSimulation:
         self.running = True
         self.step_count = 0
         self.simulate_step(angle_deg)
-
-        if self.trail_x:                                   # save the previous run
-            self.old_trails.append((self.trail_x, self.trail_y,
-                                    self.wheel_trails, self.ride_color,
-                                    self.lorenz_trail))
 
     def reset_simulation(self):
         self.stop_simulation()
@@ -474,27 +592,26 @@ class SuitcaseSimulation:
 
         if self.follow_var.get():
             self.view_cx = self.x
+            self.view_cy = self.y
 
         w = self.view_width()
         xmin, xmax = self.view_cx - w / 2, self.view_cx + w / 2
+        ymin, ymax = self.view_cy - self.view_h / 2, self.view_cy + self.view_h / 2
 
-        # Floor outside the lane, lane surface, lane edges (all span the full visible width)
-        self.ax.set_facecolor('#dcdcdc')
-        self.ax.axhspan(-self.lane_half, self.lane_half, facecolor='#f8f9fa', zorder=0)
-        for edge in (-self.lane_half, self.lane_half):
-            self.ax.axhline(edge, color='black', linewidth=2, linestyle='--', zorder=1)
-
-        # Ticks every 0.5 m, generated only for the visible window
+        self.ax.set_facecolor('#f8f9fa')
         step = 0.5
-        ticks = np.arange(np.floor(xmin / step) * step, xmax + step, step)
-        self.ax.set_xticks(ticks)
-        self.ax.set_xticklabels([f"{t:.1f}" for t in ticks])
-        self.ax.set_yticks([-1, -0.5, 0, 0.5, 1])
+        xt = np.arange(np.floor(xmin / step) * step, xmax + step, step)
+        yt = np.arange(np.floor(ymin / step) * step, ymax + step, step)
+        self.ax.set_xticks(xt)
+        self.ax.set_xticklabels([f"{t:.1f}" for t in xt])
+        self.ax.set_yticks(yt)
+        self.ax.set_yticklabels([f"{t:.1f}" for t in yt])
         self.ax.set_xlim(xmin, xmax)
-        self.ax.set_ylim(-self.view_h / 2, self.view_h / 2)
+        self.ax.set_ylim(ymin, ymax)
         self.ax.grid(True, linestyle=':', alpha=0.6)
-        self.ax.set_xlabel("Distance (m)")
-        self.ax.set_title(f"Infinite track (top-down)   |   suitcase x = {self.x:.2f} m", fontsize=14, pad=10)
+        self.ax.set_xlabel("X (m)")
+        self.ax.set_ylabel("Y (m)")
+        self.ax.set_title(f"Infinite floor (top-down)   |   x = {self.x:.2f} m,  y = {self.y:.2f} m", fontsize=14, pad=10)
 
         # Finished rides: centre line + 4 wheel lines in the ride's colour
         for ox, oy, wt, col, lt in self.old_trails:
@@ -597,8 +714,7 @@ class SuitcaseSimulation:
             inset.set_xlim(-25, 25)
             inset.set_ylim(0, 55)
 
-        self.fig.tight_layout()
-        self.canvas.draw()
+        self.canvas.draw_idle()
 
 if __name__ == "__main__":
     root = tk.Tk()
